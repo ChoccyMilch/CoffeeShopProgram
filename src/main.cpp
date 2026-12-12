@@ -42,6 +42,10 @@ string money(double amount) {
 
 void showMenu(const CoffeeShop& shop) {
     cout << "\n------------ MENU ------------\n";
+    if (shop.menu.empty()) {
+        cout << "(The menu is empty.)\n";
+        return;
+    }
     for (size_t i = 0; i < shop.menu.size(); i++) {
         cout << i + 1 << ". " << left << setw(20) << shop.menu[i].name
              << money(shop.menu[i].price) << "\n";
@@ -51,6 +55,10 @@ void showMenu(const CoffeeShop& shop) {
 // ---------------- Student Menu ----------------
 
 void studentMenu(CoffeeShop& shop) {
+    if (shop.menu.empty()) {
+        cout << "\nSorry, the menu is being updated. Please come back later :)\n";
+        return;
+    }
     showMenu(shop);
 
     int choice;
@@ -143,8 +151,86 @@ void baristaMenu(CoffeeShop& shop) {
 
 // ---------------- Manager Menu ----------------
 
-void managerMenu() {
-    cout << "\n[Manager menu editing is coming in the next version.]\n";
+void addMenuItem(CoffeeShop& shop) {
+    string name;
+    double price;
+
+    cout << "New item name: ";
+    getline(cin >> ws, name);
+    cout << "Price: $";
+    cin >> price;
+
+    if (price <= 0) {
+        cout << "Price must be greater than 0. Item not added.\n";
+        return;
+    }
+    shop.menu.push_back({name, price});
+    cout << name << " added to the menu at " << money(price) << ".\n";
+}
+
+void changePrice(CoffeeShop& shop) {
+    showMenu(shop);
+    if (shop.menu.empty()) return;
+
+    int choice;
+    cout << "Item number to change (0 to cancel): ";
+    cin >> choice;
+    if (choice == 0) return;
+    if (choice < 1 || choice > (int)shop.menu.size()) {
+        cout << "That item is not on the menu.\n";
+        return;
+    }
+
+    double price;
+    cout << "New price for " << shop.menu[choice - 1].name << ": $";
+    cin >> price;
+    if (price <= 0) {
+        cout << "Price must be greater than 0. Price not changed.\n";
+        return;
+    }
+    shop.menu[choice - 1].price = price;
+    cout << "Price updated.\n";
+}
+
+void removeMenuItem(CoffeeShop& shop) {
+    showMenu(shop);
+    if (shop.menu.empty()) return;
+
+    int choice;
+    cout << "Item number to remove (0 to cancel): ";
+    cin >> choice;
+    if (choice == 0) return;
+    if (choice < 1 || choice > (int)shop.menu.size()) {
+        cout << "That item is not on the menu.\n";
+        return;
+    }
+
+    // Orders already in the queue keep their own copy of the item name/price, so removing an item does not affect drinks that were already ordered.
+    cout << shop.menu[choice - 1].name << " removed from the menu.\n";
+    shop.menu.erase(shop.menu.begin() + (choice - 1));
+}
+
+void managerMenu(CoffeeShop& shop) {
+    int choice = 0;
+    do {
+        cout << "\n=== MANAGER ===\n";
+        cout << "1. View menu\n";
+        cout << "2. Add a menu item\n";
+        cout << "3. Change an item's price\n";
+        cout << "4. Remove a menu item\n";
+        cout << "5. Back to main menu\n";
+        cout << "Enter choice: ";
+        cin >> choice;
+
+        switch (choice) {
+            case 1: showMenu(shop); break;
+            case 2: addMenuItem(shop); break;
+            case 3: changePrice(shop); break;
+            case 4: removeMenuItem(shop); break;
+            case 5: break;
+            default: cout << "Invalid choice. Please pick 1-5.\n";
+        }
+    } while (choice != 5);
 }
 
 // ---------------- Main Menu ----------------
@@ -177,7 +263,7 @@ int main() {
         switch (choice) {
             case 1: studentMenu(shop); break;
             case 2: baristaMenu(shop); break;
-            case 3: managerMenu(); break;
+            case 3: managerMenu(shop); break;
             case 4: cout << "\nGoodbye!\n"; break;
             default: cout << "\nInvalid choice. Please pick 1-4.\n";
         }
