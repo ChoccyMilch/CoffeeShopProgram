@@ -28,7 +28,7 @@ struct Order {
 
 struct CoffeeShop {
     vector<MenuItem> menu;
-    deque<Order> queue;     // Orders waiting to be made (From oldest to newest)
+    deque<Order> queue;     // Orders waiting to be made (From oldest to newest).
     int nextOrderId = 1;
     int completedCount = 0;
 };
