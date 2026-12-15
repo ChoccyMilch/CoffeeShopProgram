@@ -1,8 +1,5 @@
 /*
 Coffee shop ordering system for CSC-154 Final
-
-Known issues:
-- typing a letter instead of a number will cause the program to loop and crash.
 */
 
 #include <iostream>
