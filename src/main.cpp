@@ -14,6 +14,8 @@ Known issues:
 
 using namespace std;
 
+const double MAX_PRICE = 50.00;
+
 struct MenuItem {
     string name;
     double price;
@@ -33,12 +35,77 @@ struct CoffeeShop {
     int completedCount = 0;
 };
 
-// Formats a number as money, example: "$3.50".
+// Formats a number with money symbol, example: "$3.50".
 string money(double amount) {
     ostringstream out;
     out << "$" << fixed << setprecision(2) << amount;
     return out.str();
 }
+
+// ---------------- Input Helpers ----------------
+
+// Reads one full line. If input is closed (Ctrl+D / Ctrl+Z), exit cleanly instead of looping forever.
+string readLine(const string& prompt) {
+    cout << prompt;
+    string line;
+    if (!getline(cin, line)) {
+        cout << "\nInput closed. Goodbye!\n";
+        exit(0);
+    }
+    return line;
+}
+
+// Sanitizes spaces/tabs from the start and end of a string.
+string trim(const string& s) {
+    size_t start = s.find_first_not_of(" \t\r\n");
+    if (start == string::npos) return "";
+    size_t end = s.find_last_not_of(" \t\r\n");
+    return s.substr(start, end - start + 1);
+}
+
+string toLower(string s) {
+    for (char& c : s) c = (char)tolower((unsigned char)c);
+    return s;
+}
+
+// Keeps asking until the user types a whole number from min to max. Rejects letters ("abc"), mixed input ("2abc"), decimals ("2.5"), and blanks.
+int readInt(const string& prompt, int min, int max) {
+    while (true) {
+        stringstream ss(trim(readLine(prompt)));
+        int value;
+        char extra;
+        if (ss >> value && !(ss >> extra) && value >= min && value <= max) {
+            return value;
+        }
+        cout << "Invalid input. Please enter a number from " << min
+             << " to " << max << ".\n";
+    }
+}
+
+// Keeps asking until the user types a price greater than 0 and up to MAX_PRICE.
+double readPrice(const string& prompt) {
+    while (true) {
+        stringstream ss(trim(readLine(prompt)));
+        double value;
+        char extra;
+        if (ss >> value && !(ss >> extra) && value > 0 && value <= MAX_PRICE) {
+            return value;
+        }
+        cout << "Invalid price. Enter an amount greater than $0.00 and up to "
+             << money(MAX_PRICE) << " (example: 3.50).\n";
+    }
+}
+
+// Keeps asking until the user types something that is not blank.
+string readText(const string& prompt) {
+    while (true) {
+        string text = trim(readLine(prompt));
+        if (!text.empty()) return text;
+        cout << "This field cannot be blank.\n";
+    }
+}
+
+// ---------------- Display Helpers ----------------
 
 void showMenu(const CoffeeShop& shop) {
     cout << "\n------------ MENU ------------\n";
@@ -56,27 +123,19 @@ void showMenu(const CoffeeShop& shop) {
 
 void studentMenu(CoffeeShop& shop) {
     if (shop.menu.empty()) {
-        cout << "\nSorry, the menu is being updated. Please come back later :)\n";
+        cout << "\nSorry, nothing is available to order right now.\n";
         return;
     }
     showMenu(shop);
 
-    int choice;
-    cout << "Enter item number to order (0 to cancel): ";
-    cin >> choice;
-
+    int choice = readInt("Enter item number to order (0 to cancel): ",
+                         0, (int)shop.menu.size());
     if (choice == 0) {
         cout << "Order cancelled.\n";
         return;
     }
-    if (choice < 1 || choice > (int)shop.menu.size()) {
-        cout << "That item is not on the menu.\n";
-        return;
-    }
 
-    string name;
-    cout << "Enter your name for the order: ";
-    getline(cin >> ws, name);
+    string name = readText("Enter your name for the order: ");
 
     size_t ahead = shop.queue.size();
     const MenuItem& item = shop.menu[choice - 1];
@@ -109,9 +168,8 @@ void markOrderDone(CoffeeShop& shop) {
     }
     showQueue(shop);
 
-    int id;
-    cout << "Enter order # to mark as done (0 to cancel): ";
-    cin >> id;
+    int id = readInt("Enter order # to mark as done (0 to cancel): ",
+                     0, shop.nextOrderId - 1);
     if (id == 0) {
         cout << "Cancelled.\n";
         return;
@@ -126,44 +184,37 @@ void markOrderDone(CoffeeShop& shop) {
             return;
         }
     }
-    cout << "Order #" << id << " is not in the queue.\n";
+    cout << "Order #" << id << " is not in the queue (it may already be done).\n";
 }
 
 void baristaMenu(CoffeeShop& shop) {
-    int choice = 0;
-    do {
+    while (true) {
         cout << "\n=== BARISTA ===  (" << shop.queue.size() << " waiting, "
              << shop.completedCount << " completed)\n";
         cout << "1. View order queue\n";
         cout << "2. Mark an order as done\n";
         cout << "3. Back to main menu\n";
-        cout << "Enter choice: ";
-        cin >> choice;
 
-        switch (choice) {
-            case 1: showQueue(shop); break;
-            case 2: markOrderDone(shop); break;
-            case 3: break;
-            default: cout << "Invalid choice. Please pick 1-3.\n";
-        }
-    } while (choice != 3);
+        int choice = readInt("Enter choice: ", 1, 3);
+        if (choice == 1) showQueue(shop);
+        else if (choice == 2) markOrderDone(shop);
+        else return;
+    }
 }
 
 // ---------------- Manager Menu ----------------
 
 void addMenuItem(CoffeeShop& shop) {
-    string name;
-    double price;
+    string name = readText("New item name: ");
 
-    cout << "New item name: ";
-    getline(cin >> ws, name);
-    cout << "Price: $";
-    cin >> price;
-
-    if (price <= 0) {
-        cout << "Price must be greater than 0. Item not added.\n";
-        return;
+    for (const MenuItem& item : shop.menu) {
+        if (toLower(item.name) == toLower(name)) {
+            cout << "\"" << item.name << "\" is already on the menu. Item not added.\n";
+            return;
+        }
     }
+
+    double price = readPrice("Price: $");
     shop.menu.push_back({name, price});
     cout << name << " added to the menu at " << money(price) << ".\n";
 }
@@ -172,38 +223,23 @@ void changePrice(CoffeeShop& shop) {
     showMenu(shop);
     if (shop.menu.empty()) return;
 
-    int choice;
-    cout << "Item number to change (0 to cancel): ";
-    cin >> choice;
+    int choice = readInt("Item number to change (0 to cancel): ",
+                         0, (int)shop.menu.size());
     if (choice == 0) return;
-    if (choice < 1 || choice > (int)shop.menu.size()) {
-        cout << "That item is not on the menu.\n";
-        return;
-    }
 
-    double price;
-    cout << "New price for " << shop.menu[choice - 1].name << ": $";
-    cin >> price;
-    if (price <= 0) {
-        cout << "Price must be greater than 0. Price not changed.\n";
-        return;
-    }
-    shop.menu[choice - 1].price = price;
-    cout << "Price updated.\n";
+    MenuItem& item = shop.menu[choice - 1];
+    double price = readPrice("New price for " + item.name + ": $");
+    item.price = price;
+    cout << item.name << " is now " << money(price) << ".\n";
 }
 
 void removeMenuItem(CoffeeShop& shop) {
     showMenu(shop);
     if (shop.menu.empty()) return;
 
-    int choice;
-    cout << "Item number to remove (0 to cancel): ";
-    cin >> choice;
+    int choice = readInt("Item number to remove (0 to cancel): ",
+                         0, (int)shop.menu.size());
     if (choice == 0) return;
-    if (choice < 1 || choice > (int)shop.menu.size()) {
-        cout << "That item is not on the menu.\n";
-        return;
-    }
 
     // Orders already in the queue keep their own copy of the item name/price, so removing an item does not affect drinks that were already ordered.
     cout << shop.menu[choice - 1].name << " removed from the menu.\n";
@@ -245,29 +281,25 @@ int main() {
         {"Hot Chocolate", 2.75}
     };
 
-    int choice = 0;
-
     cout << "=====================================\n";
     cout << "  Welcome to the Campus Coffee Shop\n";
     cout << "=====================================\n";
 
-    do {
+    while (true) {
         cout << "\nWho are you?\n";
         cout << "1. Student  (place an order)\n";
         cout << "2. Barista  (view the order queue)\n";
         cout << "3. Manager  (update the menu)\n";
         cout << "4. Exit\n";
-        cout << "Enter choice: ";
-        cin >> choice;
 
+        int choice = readInt("Enter choice: ", 1, 4);
         switch (choice) {
             case 1: studentMenu(shop); break;
             case 2: baristaMenu(shop); break;
             case 3: managerMenu(shop); break;
-            case 4: cout << "\nGoodbye!\n"; break;
-            default: cout << "\nInvalid choice. Please pick 1-4.\n";
+            case 4:
+                cout << "\nGoodbye!\n";
+                return 0;
         }
-    } while (choice != 4);
-
-    return 0;
+    }
 }
